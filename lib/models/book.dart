@@ -10,6 +10,7 @@ class Book {
   final double rating;
   final String file;
   final String? sample;
+  final String? cover;
 
   Book({
     required this.id,
@@ -23,6 +24,7 @@ class Book {
     required this.rating,
     required this.file,
     this.sample,
+    this.cover,
   });
 
   factory Book.fromJson(Map<String, dynamic> json) => Book(
@@ -37,5 +39,6 @@ class Book {
         rating: ((json['rating'] ?? 4.5) as num).toDouble(),
         file: json['file'] ?? '',
         sample: json['sample'],
+        cover: json['cover'],
       );
 }

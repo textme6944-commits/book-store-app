@@ -7,6 +7,7 @@ void main() {
 
 class BookApp extends StatelessWidget {
   const BookApp({super.key});
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
@@ -14,7 +15,9 @@ class BookApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF6C5CE7)),
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF6C5CE7),
+        ),
       ),
       builder: (context, child) => Directionality(
         textDirection: TextDirection.rtl,

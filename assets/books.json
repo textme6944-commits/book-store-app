@@ -6,7 +6,11 @@
     "description": "داستان کلاسیک و محبوب شازده کوچولو که سفری شگفت‌انگیز میان ستاره‌ها دارد و درباره دوستی، عشق و دیدن با قلب سخن می‌گوید.",
     "price": 50000,
     "color": "6C5CE7",
-    "file": "assets/books/1.pdf"
+    "category": "کودک و نوجوان",
+    "pages": 120,
+    "rating": 4.9,
+    "file": "assets/books/1.pdf",
+    "sample": "assets/books/1_sample.pdf"
   },
   {
     "id": "2",
@@ -15,7 +19,11 @@
     "description": "داستان سانتیاگو، چوپانی که به دنبال گنج خود سفر می‌کند و در این مسیر معنای واقعی رویاها و سرنوشت را کشف می‌کند.",
     "price": 45000,
     "color": "00B894",
-    "file": "assets/books/2.pdf"
+    "category": "رمان",
+    "pages": 180,
+    "rating": 4.7,
+    "file": "assets/books/2.pdf",
+    "sample": "assets/books/2_sample.pdf"
   },
   {
     "id": "3",
@@ -24,6 +32,49 @@
     "description": "رمانی جذاب و پرفروش درباره عشق، عرفان و داستان شمس و مولانا که خواننده را با خود به سفری عمیق می‌برد.",
     "price": 80000,
     "color": "E17055",
-    "file": "assets/books/3.pdf"
+    "category": "عرفان",
+    "pages": 520,
+    "rating": 4.8,
+    "file": "assets/books/3.pdf",
+    "sample": "assets/books/3_sample.pdf"
+  },
+  {
+    "id": "4",
+    "title": "اثر مرکب",
+    "author": "دارن هاردی",
+    "description": "راهنمای عملی برای ساختن عادت‌های کوچک روزانه که در بلندمدت نتایج شگفت‌انگیز و تحول‌آفرین ایجاد می‌کنند.",
+    "price": 65000,
+    "color": "0984E3",
+    "category": "توسعه فردی",
+    "pages": 240,
+    "rating": 4.6,
+    "file": "assets/books/4.pdf",
+    "sample": "assets/books/4_sample.pdf"
+  },
+  {
+    "id": "5",
+    "title": "قلعه حیوانات",
+    "author": "جورج اورول",
+    "description": "رمانی تمثیلی و ماندگار درباره قدرت، سیاست و جامعه که با زبان حیوانات داستانی تکان‌دهنده روایت می‌کند.",
+    "price": 40000,
+    "color": "D63031",
+    "category": "رمان",
+    "pages": 160,
+    "rating": 4.8,
+    "file": "assets/books/5.pdf",
+    "sample": "assets/books/5_sample.pdf"
+  },
+  {
+    "id": "6",
+    "title": "قدرت ذهن",
+    "author": "برایان تریسی",
+    "description": "اصول کاربردی برای تقویت تمرکز، مدیریت افکار و رسیدن به اهداف بزرگ در زندگی شخصی و حرفه‌ای.",
+    "price": 55000,
+    "color": "00CEC9",
+    "category": "توسعه فردی",
+    "pages": 210,
+    "rating": 4.5,
+    "file": "assets/books/6.pdf",
+    "sample": "assets/books/6_sample.pdf"
   }
 ]

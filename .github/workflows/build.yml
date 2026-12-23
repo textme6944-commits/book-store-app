@@ -27,6 +27,25 @@ jobs:
       - name: Generate Android folder
         run: flutter create . --platforms=android --project-name=book_store
 
+      - name: Generate sample PDFs if missing
+        run: |
+          pip install reportlab
+          mkdir -p assets/books
+          python3 -c "
+          import os
+          from reportlab.pdfgen import canvas
+          os.makedirs('assets/books', exist_ok=True)
+          for i in [1, 2, 3]:
+              path = f'assets/books/{i}.pdf'
+              if not os.path.exists(path):
+                  c = canvas.Canvas(path)
+                  c.setFont('Helvetica-Bold', 26)
+                  c.drawString(72, 700, f'Sample Book {i} - PDF')
+                  c.setFont('Helvetica', 16)
+                  c.drawString(72, 660, 'Payment confirmed. Enjoy reading!')
+                  c.save()
+          "
+
       - name: Get packages
         run: flutter pub get
 

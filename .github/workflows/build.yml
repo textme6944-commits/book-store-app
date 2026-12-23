@@ -27,7 +27,7 @@ jobs:
       - name: Generate Android folder
         run: flutter create . --platforms=android --project-name=book_store
 
-      - name: Patch Android build for SDK 35 and AGP 8.7.3
+      - name: Patch Android build for SDK 35, AGP 8.7.3, NDK 27 and AIDL
         run: |
           python3 - <<'PYEOF'
           import re, pathlib
@@ -40,10 +40,11 @@ jobs:
 
           p2 = pathlib.Path('android/app/build.gradle')
           s2 = p2.read_text()
-          s2 = re.sub(r'compileSdk\s*=?\s*flutter\.compileSdkVersion', 'compileSdk = 35', s2)
-          s2 = re.sub(r'compileSdk\s+\d+', 'compileSdk 35', s2)
-          s2 = re.sub(r'targetSdk\s*=?\s*flutter\.targetSdkVersion', 'targetSdk = 35', s2)
-          s2 = re.sub(r'targetSdk\s+\d+', 'targetSdk 35', s2)
+          s2 = re.sub(r'compileSdk\s*=?\s*(flutter\.compileSdkVersion|\d+)', 'compileSdk = 35', s2)
+          s2 = re.sub(r'targetSdk\s*=?\s*(flutter\.targetSdkVersion|\d+)', 'targetSdk = 35', s2)
+          s2 = re.sub(r'ndkVersion\s*=?\s*(flutter\.ndkVersion|"[^"]+")', 'ndkVersion = "27.0.12077973"', s2)
+          if 'buildFeatures' not in s2:
+              s2 = s2.replace('android {', 'android {\n    buildFeatures {\n        aidl = true\n    }', 1)
           if 'namespace' not in s2:
               s2 = s2.replace('android {', 'android {\n    namespace = "com.example.book_store"', 1)
           p2.write_text(s2)
@@ -77,20 +78,24 @@ jobs:
           if 'android.permission.INTERNET' not in s:
               s = s.replace('<application', '<uses-permission android:name="android.permission.INTERNET"/>\n    <application', 1)
 
-          queries = '''
-              <queries>
-                  <package android:name="com.farsitel.bazaar" />
-                  <package android:name="ir.mservices.market" />
-                  <intent>
-                      <action android:name="ir.cafebazaar.pardakht.InAppBillingService.BIND" />
-                  </intent>
-                  <intent>
-                      <action android:name="ir.mservices.market.InAppBillingService.BIND" />
-                  </intent>
-              </queries>
+          if 'WRITE_EXTERNAL_STORAGE' not in s:
+              s = s.replace('<application', '<uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>\n    <application', 1)
+
+          extra_queries = '''
+              <package android:name="com.farsitel.bazaar" />
+              <package android:name="ir.mservices.market" />
+              <intent>
+                  <action android:name="ir.cafebazaar.pardakht.InAppBillingService.BIND" />
+              </intent>
+              <intent>
+                  <action android:name="ir.mservices.market.InAppBillingService.BIND" />
+              </intent>
           '''
-          if '<queries>' not in s:
-              s = s.replace('</manifest>', queries + '\n</manifest>')
+          if 'com.farsitel.bazaar' not in s:
+              if '</queries>' in s:
+                  s = s.replace('</queries>', extra_queries + '\n</queries>')
+              else:
+                  s = s.replace('</manifest>', '<queries>' + extra_queries + '</queries>\n</manifest>')
 
           s = s.replace('android:label="book_store"', 'android:label="کتاب‌فروشی"')
           p.write_text(s)
@@ -108,7 +113,7 @@ jobs:
         run: |
           pip install --quiet reportlab pillow
           python3 - <<'PYEOF'
-          import os, json, random
+          import os, json
           from PIL import Image, ImageDraw, ImageFont
           from reportlab.pdfgen import canvas
           from reportlab.pdfbase import pdfmetrics
@@ -120,7 +125,6 @@ jobs:
           with open('assets/books.json', encoding='utf-8') as f:
               books = json.load(f)
 
-          # Register Persian font for PDF if downloaded
           persian_pdf = False
           try:
               pdfmetrics.registerFont(TTFont('Vazir', 'assets/fonts/Vazirmatn-Regular.ttf'))
@@ -129,7 +133,6 @@ jobs:
           except Exception as e:
               print('PDF font fallback:', e)
 
-          # 1) Generate PDFs if missing
           for b in books:
               file_path = b['file']
               os.makedirs(os.path.dirname(file_path), exist_ok=True)
@@ -159,7 +162,6 @@ jobs:
                       c.showPage()
                   c.save()
 
-              # Sample preview PDF (1 page) if missing
               sample_path = b.get('sample')
               if sample_path:
                   os.makedirs(os.path.dirname(sample_path), exist_ok=True)
@@ -187,7 +189,6 @@ jobs:
                       c.drawRightString(400, 150, 'برای مطالعه کامل، کتاب را خریداری کنید.')
                       c.save()
 
-          # 2) Generate covers if missing
           def hex_to_rgb(h):
               return tuple(int(h[i:i+2], 16) for i in (0, 2, 4))
 
@@ -207,21 +208,18 @@ jobs:
               r, g, bl = hex_to_rgb(b.get('color', '6C5CE7'))
               img = Image.new('RGB', (W, H), (r, g, bl))
               draw = ImageDraw.Draw(img)
-              # soft gradient diagonal lines
               for i in range(H):
                   t = i / H
                   rr = int(r * (1 - t * 0.35) + 20 * t)
                   gg = int(g * (1 - t * 0.35) + 20 * t)
                   bb = int(bl * (1 - t * 0.35) + 40 * t)
                   draw.line([(0, i), (W, i)], fill=(min(255, rr), min(255, gg), min(255, bb)))
-              # white translucent card
               overlay = Image.new('RGBA', (W, H), (0, 0, 0, 0))
               od = ImageDraw.Draw(overlay)
               od.rounded_rectangle([40, 60, W-40, H-60], radius=36, fill=(255, 255, 255, 28))
               img = Image.alpha_composite(img.convert('RGBA'), overlay).convert('RGB')
               draw = ImageDraw.Draw(img)
 
-              # Book icon in middle-top
               bx, by, bw, bh = W//2 - 90, 190, 180, 130
               draw.rounded_rectangle([bx, by, bx+bw, by+bh], radius=16, fill=(255,255,255))
               draw.line([(W//2, by+10), (W//2, by+bh-10)], fill=(r,g,bl), width=6)
@@ -229,7 +227,6 @@ jobs:
                   draw.line([(bx+22, ly), (W//2-16, ly)], fill=(r,g,bl), width=4)
                   draw.line([(W//2+16, ly), (bx+bw-22, ly)], fill=(r,g,bl), width=4)
 
-              # Title wrapped
               title = b['title']
               font_title = load_font(44, bold=True)
               words = title.split()
@@ -250,14 +247,12 @@ jobs:
                   draw.text(((W - tw)//2, y), line, font=font_title, fill=(255,255,255))
                   y += 58
 
-              # Author
               author = b.get('author', '')
               if author:
                   font_auth = load_font(24, bold=False)
                   tw = draw.textlength(author, font=font_auth)
                   draw.text(((W - tw)//2, y + 20), author, font=font_auth, fill=(255,255,255))
 
-              # Category pill
               cat = b.get('category', '')
               if cat:
                   font_cat = load_font(20, bold=True)
@@ -272,7 +267,6 @@ jobs:
 
               img.save(cover_path)
 
-          # 3) App launcher icons
           icon_sizes = {
               'mipmap-mdpi': 48,
               'mipmap-hdpi': 72,
@@ -288,7 +282,6 @@ jobs:
               ic = Image.new('RGBA', (s, s), (0, 0, 0, 0))
               d = ImageDraw.Draw(ic)
               d.rounded_rectangle([0, 0, s-1, s-1], radius=int(s*0.22), fill=(108, 92, 231, 255))
-              # white book shape
               m = int(s * 0.22)
               bx0, by0, bx1, by1 = m, int(s*0.28), s-m, int(s*0.72)
               d.rounded_rectangle([bx0, by0, bx1, by1], radius=int(s*0.05), fill=(255,255,255,255))

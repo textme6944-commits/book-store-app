@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'account_screen.dart';
 import 'home_screen.dart';
 import 'library_screen.dart';
 import 'settings_screen.dart';
@@ -14,11 +15,7 @@ class _MainShellState extends State<MainShell> {
   int _index = 0;
   int _refreshKey = 0;
 
-  void _refreshAll() {
-    setState(() {
-      _refreshKey++;
-    });
-  }
+  void _refreshAll() => setState(() => _refreshKey++);
 
   @override
   Widget build(BuildContext context) {
@@ -31,6 +28,7 @@ class _MainShellState extends State<MainShell> {
         key: ValueKey('lib_$_refreshKey'),
         onGoToStore: () => setState(() => _index = 0),
       ),
+      AccountScreen(key: ValueKey('acc_$_refreshKey')),
       SettingsScreen(
         key: ValueKey('set_$_refreshKey'),
         onDataChanged: _refreshAll,
@@ -38,15 +36,12 @@ class _MainShellState extends State<MainShell> {
     ];
 
     return Scaffold(
-      body: IndexedStack(
-        index: _index,
-        children: pages,
-      ),
+      body: IndexedStack(index: _index, children: pages),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (i) {
           setState(() => _index = i);
-          if (i == 1) _refreshAll();
+          _refreshAll();
         },
         destinations: const [
           NavigationDestination(
@@ -57,7 +52,12 @@ class _MainShellState extends State<MainShell> {
           NavigationDestination(
             icon: Icon(Icons.collections_bookmark_outlined),
             selectedIcon: Icon(Icons.collections_bookmark_rounded),
-            label: 'کتابخانه من',
+            label: 'کتابخانه',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline_rounded),
+            selectedIcon: Icon(Icons.person_rounded),
+            label: 'حساب من',
           ),
           NavigationDestination(
             icon: Icon(Icons.settings_outlined),

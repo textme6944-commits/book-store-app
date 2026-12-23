@@ -20,7 +20,7 @@ class BookCover extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = Color(int.parse('FF${book.colorHex}', radix: 16));
-    final assetPath = 'assets/covers/${book.id}.png';
+    final assetPath = book.cover ?? 'assets/covers/${book.id}.png';
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(borderRadius),
@@ -48,8 +48,7 @@ class BookCover extends StatelessWidget {
               top: 8,
               right: 8,
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
                   color: const Color(0xFF00B894),
                   borderRadius: BorderRadius.circular(8),

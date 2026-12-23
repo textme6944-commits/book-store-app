@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'account_screen.dart';
 import 'home_screen.dart';
 import 'library_screen.dart';
+import 'reading_screen.dart';
 import 'settings_screen.dart';
 
 class MainShell extends StatefulWidget {
@@ -20,9 +21,11 @@ class _MainShellState extends State<MainShell> {
   @override
   Widget build(BuildContext context) {
     final pages = [
-      HomeScreen(
-        key: ValueKey('home_$_refreshKey'),
-        onGoToLibrary: () => setState(() => _index = 1),
+      HomeScreen(key: ValueKey('home_$_refreshKey')),
+      ReadingScreen(
+        key: ValueKey('read_$_refreshKey'),
+        onGoToStore: () => setState(() => _index = 0),
+        onGoToLibrary: () => setState(() => _index = 2),
       ),
       LibraryScreen(
         key: ValueKey('lib_$_refreshKey'),
@@ -48,6 +51,11 @@ class _MainShellState extends State<MainShell> {
             icon: Icon(Icons.storefront_outlined),
             selectedIcon: Icon(Icons.storefront_rounded),
             label: 'فروشگاه',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.auto_stories_outlined),
+            selectedIcon: Icon(Icons.auto_stories_rounded),
+            label: 'مطالعه',
           ),
           NavigationDestination(
             icon: Icon(Icons.collections_bookmark_outlined),

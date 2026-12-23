@@ -48,7 +48,8 @@ class BookCover extends StatelessWidget {
               top: 8,
               right: 8,
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
                   color: const Color(0xFF00B894),
                   borderRadius: BorderRadius.circular(8),
@@ -72,7 +73,7 @@ class BookCover extends StatelessWidget {
                 color: Colors.black.withOpacity(0.4),
                 shape: const CircleBorder(),
                 child: InkWell(
-                  shape: const CircleBorder(),
+                  customBorder: const CircleBorder(),
                   onTap: onToggleFavorite,
                   child: Padding(
                     padding: const EdgeInsets.all(6),
@@ -80,7 +81,9 @@ class BookCover extends StatelessWidget {
                       (isFavorite ?? false)
                           ? Icons.favorite_rounded
                           : Icons.favorite_border_rounded,
-                      color: (isFavorite ?? false) ? Colors.redAccent : Colors.white,
+                      color: (isFavorite ?? false)
+                          ? Colors.redAccent
+                          : Colors.white,
                       size: 18,
                     ),
                   ),

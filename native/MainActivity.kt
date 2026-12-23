@@ -1,6 +1,5 @@
 package com.example.book_store
 
-import android.app.Activity
 import android.app.PendingIntent
 import android.content.ComponentName
 import android.content.ContentValues
@@ -9,7 +8,6 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.net.Uri
 import android.os.Build
-import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
 import android.os.IBinder
@@ -95,7 +93,7 @@ class MainActivity : FlutterActivity() {
         val (pkg, action) = config
         boundPackage = pkg
 
-        serviceConnection = object : ServiceConnection {
+        val conn = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
                 billingService = IInAppBillingService.Stub.asInterface(service)
                 onConnected()
@@ -105,10 +103,11 @@ class MainActivity : FlutterActivity() {
                 billingService = null
             }
         }
+        serviceConnection = conn
 
         try {
             val intent = Intent(action).apply { setPackage(pkg) }
-            val bound = bindService(intent, serviceConnection, Context.BIND_AUTO_CREATE)
+            val bound = bindService(intent, conn, Context.BIND_AUTO_CREATE)
             if (!bound) {
                 onError("اتصال به سرویس پرداخت فروشگاه ممکن نشد")
                 unbindBilling()
@@ -119,15 +118,15 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun unbindBilling() {
-        try {
-            val conn = serviceConnection
-            if (conn != null) {
-                unbindService(conn)
-            }
-        } catch (_: Exception) {
-        }
+        val conn = serviceConnection
         serviceConnection = null
         billingService = null
+        if (conn != null) {
+            try {
+                unbindService(conn)
+            } catch (_: Exception) {
+            }
+        }
     }
 
     private fun startPurchase(store: String, productId: String, payload: String, result: MethodChannel.Result) {
@@ -213,7 +212,7 @@ class MainActivity : FlutterActivity() {
                     try {
                         val service = billingService
                         val response = service?.getPurchases(3, packageName, "inapp", null)
-                        val items = response?.getStringArrayList("INAPP_PURCHASE_DATA_LIST") ?: arrayListOf()
+                        val items: ArrayList<String> = response?.getStringArrayList("INAPP_PURCHASE_DATA_LIST") ?: arrayListOf<String>()
                         val productIds = mutableListOf<String>()
                         for (item in items) {
                             try {

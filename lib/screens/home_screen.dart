@@ -25,7 +25,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   List<Book> _allBooks = [];
   Set<String> _purchased = {};
-  Set<String> _favorites = {};
+  Set<String> _favoriteIds = {};
   List<ReadingProgress> _recent = [];
   String _selectedCategory = 'همه';
   String _searchQuery = '';
@@ -46,13 +46,13 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       final books = await _service.fetchBooks();
       final purchased = await _purchase.getPurchasedIds();
-      final favorites = await _favorites.getIds();
+      final favIds = await _favorites.getIds();
       final recent = await _reading.getRecentProgress(limit: 5);
       if (!mounted) return;
       setState(() {
         _allBooks = books;
         _purchased = purchased;
-        _favorites = favorites;
+        _favoriteIds = favIds;
         _recent = recent;
         _loading = false;
       });
@@ -75,7 +75,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   List<Book> get _filteredBooks {
     return _allBooks.where((b) {
-      final matchCat = _selectedCategory == 'همه' || b.category == _selectedCategory;
+      final matchCat =
+          _selectedCategory == 'همه' || b.category == _selectedCategory;
       final q = _searchQuery.trim();
       final matchQ = q.isEmpty ||
           b.title.contains(q) ||
@@ -100,7 +101,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _toggleFavorite(Book book) async {
     await _favorites.toggle(book.id);
     final ids = await _favorites.getIds();
-    if (mounted) setState(() => _favorites = ids);
+    if (mounted) setState(() => _favoriteIds = ids);
   }
 
   String _formatPrice(int p) => p.toString().replaceAllMapped(
@@ -140,7 +141,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           SliverPadding(
                             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                             sliver: SliverGrid(
-                              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                              gridDelegate:
+                                  const SliverGridDelegateWithFixedCrossAxisCount(
                                 crossAxisCount: 2,
                                 childAspectRatio: 0.56,
                                 crossAxisSpacing: 12,
@@ -268,9 +270,7 @@ class _HomeScreenState extends State<HomeScreen> {
             separatorBuilder: (_, __) => const SizedBox(width: 10),
             itemBuilder: (context, i) {
               final entry = items[i];
-              final progress = entry.key;
-              final book = entry.value;
-              return _continueCard(progress, book, scheme);
+              return _continueCard(entry.key, entry.value, scheme);
             },
           ),
         ),
@@ -331,8 +331,10 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: LinearProgressIndicator(
                           value: p.percentage,
                           minHeight: 6,
-                          backgroundColor: scheme.onSurface.withOpacity(0.1),
-                          valueColor: const AlwaysStoppedAnimation(Color(0xFF6C5CE7)),
+                          backgroundColor:
+                              scheme.onSurface.withOpacity(0.1),
+                          valueColor: const AlwaysStoppedAnimation(
+                              Color(0xFF6C5CE7)),
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -512,7 +514,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _bookCard(Book book, ColorScheme scheme) {
     final purchased = _purchased.contains(book.id);
-    final favorite = _favorites.contains(book.id);
+    final favorite = _favoriteIds.contains(book.id);
     return Material(
       color: scheme.surface,
       borderRadius: BorderRadius.circular(18),
@@ -583,7 +585,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
                       ),
-                      const Icon(Icons.star_rounded, size: 14, color: Colors.amber),
+                      const Icon(Icons.star_rounded,
+                          size: 14, color: Colors.amber),
                       Text(
                         ' ${book.rating}',
                         style: TextStyle(

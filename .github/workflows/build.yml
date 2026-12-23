@@ -53,11 +53,6 @@ jobs:
           s3 = p3.read_text()
           s3 = re.sub(r'distributionUrl=.*', r'distributionUrl=https\://services.gradle.org/distributions/gradle-8.9-all.zip', s3)
           p3.write_text(s3)
-
-          print('--- settings.gradle ---')
-          print(p.read_text())
-          print('--- app/build.gradle ---')
-          print(p2.read_text())
           PYEOF
 
       - name: Copy native IAP bridge files
@@ -67,7 +62,7 @@ jobs:
           mkdir -p android/app/src/main/kotlin/com/example/book_store
           cp native/MainActivity.kt android/app/src/main/kotlin/com/example/book_store/MainActivity.kt
 
-      - name: Patch AndroidManifest for Bazaar, Myket and label
+      - name: Patch AndroidManifest for BOOKINO, Bazaar and Myket
         run: |
           python3 - <<'PYEOF'
           import pathlib
@@ -97,9 +92,9 @@ jobs:
               else:
                   s = s.replace('</manifest>', '<queries>' + extra_queries + '</queries>\n</manifest>')
 
-          s = s.replace('android:label="book_store"', 'android:label="کتاب‌فروشی"')
+          s = s.replace('android:label="book_store"', 'android:label="BOOKINO"')
+          s = s.replace('android:label="کتاب‌فروشی"', 'android:label="BOOKINO"')
           p.write_text(s)
-          print(p.read_text())
           PYEOF
 
       - name: Download Vazirmatn Persian fonts
@@ -109,15 +104,23 @@ jobs:
           curl -fL --retry 3 -o assets/fonts/Vazirmatn-Bold.ttf https://raw.githubusercontent.com/rastikerdar/vazirmatn/master/fonts/ttf/Vazirmatn-Bold.ttf
           ls -lh assets/fonts
 
-      - name: Generate covers, sample PDFs, and app icon
+      - name: Generate covers, sample PDFs and BOOKINO icon
         run: |
-          pip install --quiet reportlab pillow
+          pip install --quiet reportlab pillow arabic-reshaper python-bidi
           python3 - <<'PYEOF'
           import os, json
           from PIL import Image, ImageDraw, ImageFont
           from reportlab.pdfgen import canvas
           from reportlab.pdfbase import pdfmetrics
           from reportlab.pdfbase.ttfonts import TTFont
+          import arabic_reshaper
+          from bidi.algorithm import get_display
+
+          def shape(text):
+              try:
+                  return get_display(arabic_reshaper.reshape(str(text)))
+              except Exception:
+                  return str(text)
 
           os.makedirs('assets/covers', exist_ok=True)
           os.makedirs('assets/books', exist_ok=True)
@@ -133,6 +136,27 @@ jobs:
           except Exception as e:
               print('PDF font fallback:', e)
 
+          def draw_wrapped_right(c, text, font_name, font_size, x_right, y_start, max_width, line_height=22):
+              words = str(text).split()
+              lines = []
+              cur = ''
+              for w in words:
+                  test = (cur + ' ' + w).strip()
+                  if pdfmetrics.stringWidth(shape(test), font_name, font_size) <= max_width:
+                      cur = test
+                  else:
+                      if cur:
+                          lines.append(cur)
+                      cur = w
+              if cur:
+                  lines.append(cur)
+              c.setFont(font_name, font_size)
+              y = y_start
+              for line in lines:
+                  c.drawRightString(x_right, y, shape(line))
+                  y -= line_height
+              return y
+
           for b in books:
               file_path = b['file']
               os.makedirs(os.path.dirname(file_path), exist_ok=True)
@@ -145,20 +169,15 @@ jobs:
                       c.rect(0, 520, 420, 75, fill=1, stroke=0)
                       c.setFillColorRGB(1, 1, 1)
                       c.setFont(font_name, 18)
-                      c.drawRightString(400, 550, b['title'])
+                      c.drawRightString(400, 550, shape(b['title']))
                       c.setFillColorRGB(0.1, 0.1, 0.15)
                       c.setFont(font_body, 12)
-                      c.drawRightString(400, 480, f"نویسنده: {b.get('author', '')}")
-                      c.drawRightString(400, 445, f"صفحه {page} از 3 (نسخه نمونه)")
-                      c.setFont(font_body, 11)
-                      y = 400
-                      desc = b.get('description', '')
-                      for line in [desc[i:i+45] for i in range(0, len(desc), 45)]:
-                          c.drawRightString(400, y, line)
-                          y -= 22
+                      c.drawRightString(400, 480, shape(f"نویسنده: {b.get('author', '')}"))
+                      c.drawRightString(400, 445, shape(f"صفحه {page} از 3 (نسخه نمونه)"))
+                      y = draw_wrapped_right(c, b.get('description', ''), font_body, 11, 400, 400, 320, 22)
                       if page == 1:
                           c.setFont(font_body, 10)
-                          c.drawRightString(400, 120, 'این فایل نمونه است. پس از پرداخت، نسخه کامل باز می‌شود.')
+                          c.drawRightString(400, 120, shape('این فایل نمونه است. پس از پرداخت، نسخه کامل باز می‌شود.'))
                       c.showPage()
                   c.save()
 
@@ -173,20 +192,15 @@ jobs:
                       c.rect(0, 500, 420, 95, fill=1, stroke=0)
                       c.setFillColorRGB(1, 1, 1)
                       c.setFont(font_name, 18)
-                      c.drawRightString(400, 545, b['title'])
+                      c.drawRightString(400, 545, shape(b['title']))
                       c.setFont(font_body, 11)
-                      c.drawRightString(400, 520, 'پیش‌نمایش رایگان کتاب')
+                      c.drawRightString(400, 520, shape('پیش‌نمایش رایگان کتاب'))
                       c.setFillColorRGB(0.1, 0.1, 0.15)
                       c.setFont(font_body, 12)
-                      c.drawRightString(400, 450, f"نویسنده: {b.get('author', '')}")
-                      c.drawRightString(400, 420, f"دسته: {b.get('category', '')}")
-                      c.setFont(font_body, 11)
-                      y = 380
-                      desc = b.get('description', '')
-                      for line in [desc[i:i+45] for i in range(0, len(desc), 45)]:
-                          c.drawRightString(400, y, line)
-                          y -= 22
-                      c.drawRightString(400, 150, 'برای مطالعه کامل، کتاب را خریداری کنید.')
+                      c.drawRightString(400, 450, shape(f"نویسنده: {b.get('author', '')}"))
+                      c.drawRightString(400, 420, shape(f"دسته: {b.get('category', '')}"))
+                      draw_wrapped_right(c, b.get('description', ''), font_body, 11, 400, 380, 320, 22)
+                      c.drawRightString(400, 150, shape('برای مطالعه کامل، کتاب را خریداری کنید.'))
                       c.save()
 
           def hex_to_rgb(h):
@@ -200,8 +214,8 @@ jobs:
                   return ImageFont.load_default()
 
           for idx, b in enumerate(books):
-              cover_path = f"assets/covers/{b['id']}.png"
-              os.makedirs('assets/covers', exist_ok=True)
+              cover_path = b.get('cover') or f"assets/covers/{b['id']}.png"
+              os.makedirs(os.path.dirname(cover_path), exist_ok=True)
               if os.path.exists(cover_path):
                   continue
               W, H = 600, 860
@@ -227,14 +241,13 @@ jobs:
                   draw.line([(bx+22, ly), (W//2-16, ly)], fill=(r,g,bl), width=4)
                   draw.line([(W//2+16, ly), (bx+bw-22, ly)], fill=(r,g,bl), width=4)
 
-              title = b['title']
+              title_words = b['title'].split()
               font_title = load_font(44, bold=True)
-              words = title.split()
               lines = []
               cur = ''
-              for w in words:
+              for w in title_words:
                   test = (cur + ' ' + w).strip()
-                  if draw.textlength(test, font=font_title) > W - 120:
+                  if draw.textlength(shape(test), font=font_title) > W - 120:
                       lines.append(cur)
                       cur = w
                   else:
@@ -243,27 +256,30 @@ jobs:
                   lines.append(cur)
               y = 400
               for line in lines[:3]:
-                  tw = draw.textlength(line, font=font_title)
-                  draw.text(((W - tw)//2, y), line, font=font_title, fill=(255,255,255))
+                  shaped = shape(line)
+                  tw = draw.textlength(shaped, font=font_title)
+                  draw.text(((W - tw)//2, y), shaped, font=font_title, fill=(255,255,255))
                   y += 58
 
               author = b.get('author', '')
               if author:
                   font_auth = load_font(24, bold=False)
-                  tw = draw.textlength(author, font=font_auth)
-                  draw.text(((W - tw)//2, y + 20), author, font=font_auth, fill=(255,255,255))
+                  shaped_author = shape(author)
+                  tw = draw.textlength(shaped_author, font=font_auth)
+                  draw.text(((W - tw)//2, y + 20), shaped_author, font=font_auth, fill=(255,255,255))
 
               cat = b.get('category', '')
               if cat:
                   font_cat = load_font(20, bold=True)
-                  cw = draw.textlength(cat, font=font_cat) + 36
+                  shaped_cat = shape(cat)
+                  cw = draw.textlength(shaped_cat, font=font_cat) + 36
                   cx = (W - cw)//2
                   cy = H - 140
                   od2 = Image.new('RGBA', (W, H), (0,0,0,0))
                   ImageDraw.Draw(od2).rounded_rectangle([cx, cy, cx+cw, cy+44], radius=22, fill=(255,255,255,50))
                   img = Image.alpha_composite(img.convert('RGBA'), od2).convert('RGB')
                   draw = ImageDraw.Draw(img)
-                  draw.text((cx+18, cy+10), cat, font=font_cat, fill=(255,255,255))
+                  draw.text((cx+18, cy+10), shaped_cat, font=font_cat, fill=(255,255,255))
 
               img.save(cover_path)
 
@@ -281,15 +297,35 @@ jobs:
               s = size * 4
               ic = Image.new('RGBA', (s, s), (0, 0, 0, 0))
               d = ImageDraw.Draw(ic)
-              d.rounded_rectangle([0, 0, s-1, s-1], radius=int(s*0.22), fill=(108, 92, 231, 255))
-              m = int(s * 0.22)
-              bx0, by0, bx1, by1 = m, int(s*0.28), s-m, int(s*0.72)
-              d.rounded_rectangle([bx0, by0, bx1, by1], radius=int(s*0.05), fill=(255,255,255,255))
-              d.line([(s//2, by0+int(s*0.03)), (s//2, by1-int(s*0.03))], fill=(108,92,231,255), width=max(2, int(s*0.025)))
+              for i in range(s):
+                  t = i / s
+                  rr = int(108 * (1 - t) + 162 * t)
+                  gg = int(92 * (1 - t) + 155 * t)
+                  bb = int(231 * (1 - t) + 254 * t)
+                  d.line([(0, i), (s, i)], fill=(rr, gg, bb, 255))
+              mask = Image.new('L', (s, s), 0)
+              ImageDraw.Draw(mask).rounded_rectangle([0, 0, s-1, s-1], radius=int(s*0.22), fill=255)
+              ic.putalpha(mask)
+              d = ImageDraw.Draw(ic)
+              cx, cy = s//2, s//2
+              book_w, book_h = int(s*0.56), int(s*0.40)
+              left = cx - book_w//2
+              top = cy - book_h//2
+              d.rounded_rectangle([left, top, cx-6, top+book_h], radius=int(s*0.04), fill=(255,255,255,255))
+              d.rounded_rectangle([cx+6, top, left+book_w, top+book_h], radius=int(s*0.04), fill=(255,255,255,255))
+              d.rectangle([cx-6, top+8, cx+6, top+book_h-8], fill=(230,230,255,255))
+              for k in range(3):
+                  yy = top + int(book_h*0.28) + k*int(book_h*0.18)
+                  d.line([(left+int(book_w*0.10), yy), (cx-int(book_w*0.10), yy)], fill=(108,92,231,255), width=max(2,int(s*0.02)))
+                  d.line([(cx+int(book_w*0.10), yy), (left+book_w-int(book_w*0.10), yy)], fill=(108,92,231,255), width=max(2,int(s*0.02)))
+              bm_x = left + book_w - int(book_w*0.18)
+              d.polygon([(bm_x, top), (bm_x+int(s*0.08), top), (bm_x+int(s*0.08), top+int(s*0.16)), (bm_x+int(s*0.04), top+int(s*0.12)), (bm_x, top+int(s*0.16))], fill=(255,159,67,255))
+              sx, sy = left+int(s*0.06), top-int(s*0.06)
+              d.ellipse([sx-4, sy-4, sx+4, sy+4], fill=(255,255,255,220))
               ic = ic.resize((size, size), Image.LANCZOS)
               ic.save(target)
 
-          print('Generated covers, PDFs and icons successfully.')
+          print('Generated covers, PDFs and BOOKINO icons successfully.')
           PYEOF
 
       - name: Get packages

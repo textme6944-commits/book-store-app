@@ -2,17 +2,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_pdfview/flutter_pdfview.dart';
 import 'package:share_plus/share_plus.dart';
 import '../services/iap_service.dart';
+import '../services/reading_service.dart';
 
 class PdfViewerScreen extends StatefulWidget {
   final String filePath;
   final String title;
   final String fileName;
+  final String? bookId;
+  final int? initialPage;
 
   const PdfViewerScreen({
     super.key,
     required this.filePath,
     required this.title,
     required this.fileName,
+    this.bookId,
+    this.initialPage,
   });
 
   @override
@@ -20,7 +25,10 @@ class PdfViewerScreen extends StatefulWidget {
 }
 
 class _PdfViewerScreenState extends State<PdfViewerScreen> {
-  final _iapService = IapService();
+  final _iap = IapService();
+  final _reading = ReadingService();
+
+  PDFViewController? _pdfController;
   bool _loading = true;
   String? _error;
   bool _saving = false;
@@ -28,22 +36,23 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
   Future<void> _saveToDownloads() async {
     if (_saving) return;
     setState(() => _saving = true);
-
-    final savedPath = await _iapService.savePdfToDownloads(
+    final savedPath = await _iap.savePdfToDownloads(
       filePath: widget.filePath,
       fileName: widget.fileName,
     );
-
     if (!mounted) return;
     setState(() => _saving = false);
-
     if (savedPath.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('خطا در ذخیره فایل در پوشه Downloads')),
+        const SnackBar(content: Text('خطا در ذخیره فایل در Downloads')),
       );
     } else {
+      if (widget.bookId != null) {
+        await _reading.markDownloaded(widget.bookId!);
+      }
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('فایل PDF ذخیره شد: $savedPath')),
+        SnackBar(content: Text('ذخیره شد: $savedPath')),
       );
     }
   }
@@ -64,7 +73,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
         ),
         actions: [
           IconButton(
-            tooltip: 'ذخیره در پوشه Downloads گوشی',
+            tooltip: 'ذخیره در Downloads',
             onPressed: _saving ? null : _saveToDownloads,
             icon: _saving
                 ? const SizedBox(
@@ -78,7 +87,7 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
                 : const Icon(Icons.download_rounded),
           ),
           IconButton(
-            tooltip: 'اشتراک‌گذاری / ارسال به برنامه دیگر',
+            tooltip: 'اشتراک‌گذاری',
             onPressed: () async {
               await Share.shareXFiles(
                 [XFile(widget.filePath)],
@@ -109,10 +118,22 @@ class _PdfViewerScreenState extends State<PdfViewerScreen> {
               swipeHorizontal: false,
               autoSpacing: true,
               pageFling: true,
+              onViewCreated: (controller) {
+                _pdfController = controller;
+                if (widget.initialPage != null && widget.initialPage! > 0) {
+                  controller.setPage(widget.initialPage!);
+                }
+              },
               onRender: (pages) {
-                setState(() {
-                  _loading = false;
-                });
+                setState(() => _loading = false);
+              },
+              onPageChanged: (page, total) {
+                if (widget.bookId != null &&
+                    page != null &&
+                    total != null &&
+                    total > 0) {
+                  _reading.saveProgress(widget.bookId!, page + 1, total);
+                }
               },
               onError: (error) {
                 setState(() {

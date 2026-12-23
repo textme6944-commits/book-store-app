@@ -5,6 +5,7 @@ class Book {
   final String? description;
   final int price;
   final String colorHex;
+  final String file;
 
   Book({
     required this.id,
@@ -13,6 +14,7 @@ class Book {
     this.description,
     required this.price,
     required this.colorHex,
+    required this.file,
   });
 
   factory Book.fromJson(Map<String, dynamic> json) => Book(
@@ -22,5 +24,6 @@ class Book {
         description: json['description'],
         price: (json['price'] ?? 0) as int,
         colorHex: json['color'] ?? '6C5CE7',
+        file: json['file'] ?? '',
       );
 }

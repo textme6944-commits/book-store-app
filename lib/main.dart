@@ -8,9 +8,7 @@ import 'theme/app_theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setSystemUIOverlayStyle(
-    const SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-    ),
+    const SystemUiOverlayStyle(statusBarColor: Colors.transparent),
   );
   await SettingsService().init();
   runApp(const BookApp());
@@ -25,7 +23,7 @@ class BookApp extends StatelessWidget {
       valueListenable: SettingsService.darkModeNotifier,
       builder: (context, isDark, _) {
         return MaterialApp(
-          title: 'فروشگاه کتاب',
+          title: 'BOOKINO',
           debugShowCheckedModeBanner: false,
           theme: AppTheme.light(),
           darkTheme: AppTheme.dark(),

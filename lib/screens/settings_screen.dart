@@ -42,7 +42,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() => _loading = true);
     final store = await _iap.detectStore();
     final demo = await _purchase.isDemoMode();
-    final dark = await _settings.isNotificationsEnabled();
     final notif = await _settings.isNotificationsEnabled();
     final auto = await _settings.isAutoDownloadEnabled();
     final profile = await _account.getProfile();
@@ -57,8 +56,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _profile = profile;
       _loading = false;
     });
-    // ignore unused
-    assert(dark == notif || true);
   }
 
   String get _storeLabel {
@@ -86,10 +83,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _shareApp() async {
     try {
       await Share.share(
-        'اپلیکیشن فروشگاه کتاب — فروشگاه کتاب‌های فارسی\nبه زودی در کافه‌بازار و مایکت',
-        subject: 'فروشگاه کتاب',
+        'اپلیکیشن BOOKINO — فروشگاه کتاب‌های فارسی\nبه زودی در کافه‌بازار و مایکت',
+        subject: 'BOOKINO',
       );
-    } catch (e) {
+    } catch (_) {
       _snack('اشتراک‌گذاری ممکن نشد');
     }
   }
@@ -100,7 +97,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       builder: (context) => Directionality(
         textDirection: TextDirection.rtl,
         child: AlertDialog(
-          title: const Text('درباره اپ'),
+          title: const Text('درباره BOOKINO'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -110,7 +107,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   Icon(Icons.menu_book_rounded, color: Color(0xFF6C5CE7), size: 32),
                   SizedBox(width: 10),
                   Text(
-                    'فروشگاه کتاب',
+                    'BOOKINO',
                     style: TextStyle(
                       fontFamily: 'Vazirmatn',
                       fontWeight: FontWeight.bold,
@@ -121,7 +118,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
               SizedBox(height: 14),
               Text(
-                'نسخه ۱.۰.۰\n\nاپلیکیشن فروش کتاب‌های فارسی با پرداخت درون‌برنامه‌ای کافه‌بازار و مایکت، کتابخانه شخصی، حالت شب، و پشتیبانی کامل از فونت فارسی.',
+                'نسخه ۲.۰.۰\n\nBOOKINO فروشگاه کتاب‌های فارسی با پرداخت درون‌برنامه‌ای کافه‌بازار و مایکت، کتابخانه شخصی، حالت شب، و پشتیبانی کامل از فونت فارسی.',
                 style: TextStyle(fontFamily: 'Vazirmatn', height: 1.7),
               ),
             ],
@@ -213,7 +210,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('تنظیمات')),
+      appBar: AppBar(
+        title: const Text('تنظیمات'),
+        centerTitle: true,
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
@@ -332,7 +332,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   const Divider(height: 1),
                   _actionTile(
                     icon: Icons.info_outline_rounded,
-                    title: 'درباره اپ',
+                    title: 'درباره BOOKINO',
                     subtitle: 'نسخه، توضیحات و اطلاعات',
                     onTap: _showAbout,
                   ),
@@ -367,7 +367,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const SizedBox(height: 24),
                 Center(
                   child: Text(
-                    'فروشگاه کتاب — نسخه ۱.۰.۰',
+                    'BOOKINO — نسخه ۲.۰.۰',
                     style: TextStyle(
                       fontFamily: 'Vazirmatn',
                       fontSize: 12,
@@ -421,9 +421,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             Container(
               width: 56,
               height: 56,
-              decoration: BoxDecoration(
+              decoration: const BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: const LinearGradient(
+                gradient: LinearGradient(
                   colors: [Color(0xFF6C5CE7), Color(0xFFA29BFE)],
                 ),
               ),

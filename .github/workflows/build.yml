@@ -27,37 +27,277 @@ jobs:
       - name: Generate Android folder
         run: flutter create . --platforms=android --project-name=book_store
 
-      - name: Upgrade AGP, Kotlin, Gradle and compileSdk
+      - name: Patch Android build for SDK 35 and AGP 8.7.3
         run: |
-          sed -i -E 's/id "com.android.application" version "[^"]+"/id "com.android.application" version "8.7.3"/g' android/settings.gradle
-          sed -i -E 's/id "org.jetbrains.kotlin.android" version "[^"]+"/id "org.jetbrains.kotlin.android" version "1.9.24"/g' android/settings.gradle
-          sed -i 's/compileSdk = flutter.compileSdkVersion/compileSdk = 35/g' android/app/build.gradle
-          sed -i 's/compileSdk flutter.compileSdkVersion/compileSdk 35/g' android/app/build.gradle
-          sed -i 's/targetSdk = flutter.targetSdkVersion/targetSdk = 35/g' android/app/build.gradle
-          sed -i 's#distributionUrl=.*#distributionUrl=https\\://services.gradle.org/distributions/gradle-8.9-all.zip#g' android/gradle/wrapper/gradle-wrapper.properties
-          echo "--- settings.gradle ---"
-          cat android/settings.gradle
-          echo "--- gradle-wrapper.properties ---"
-          cat android/gradle/wrapper/gradle-wrapper.properties
+          python3 - <<'PYEOF'
+          import re, pathlib
 
-      - name: Generate sample PDFs if missing
+          p = pathlib.Path('android/settings.gradle')
+          s = p.read_text()
+          s = re.sub(r'(id\s+["\']com\.android\.application["\']\s+version\s+["\'])[^"\']+(["\'])', r'\g<1>8.7.3\g<2>', s)
+          s = re.sub(r'(id\s+["\']org\.jetbrains\.kotlin\.android["\']\s+version\s+["\'])[^"\']+(["\'])', r'\g<1>1.9.24\g<2>', s)
+          p.write_text(s)
+
+          p2 = pathlib.Path('android/app/build.gradle')
+          s2 = p2.read_text()
+          s2 = re.sub(r'compileSdk\s*=?\s*flutter\.compileSdkVersion', 'compileSdk = 35', s2)
+          s2 = re.sub(r'compileSdk\s+\d+', 'compileSdk 35', s2)
+          s2 = re.sub(r'targetSdk\s*=?\s*flutter\.targetSdkVersion', 'targetSdk = 35', s2)
+          s2 = re.sub(r'targetSdk\s+\d+', 'targetSdk 35', s2)
+          if 'namespace' not in s2:
+              s2 = s2.replace('android {', 'android {\n    namespace = "com.example.book_store"', 1)
+          p2.write_text(s2)
+
+          p3 = pathlib.Path('android/gradle/wrapper/gradle-wrapper.properties')
+          s3 = p3.read_text()
+          s3 = re.sub(r'distributionUrl=.*', r'distributionUrl=https\://services.gradle.org/distributions/gradle-8.9-all.zip', s3)
+          p3.write_text(s3)
+
+          print('--- settings.gradle ---')
+          print(p.read_text())
+          print('--- app/build.gradle ---')
+          print(p2.read_text())
+          PYEOF
+
+      - name: Copy native IAP bridge files
         run: |
-          pip install reportlab
-          mkdir -p assets/books
-          python3 -c "
-          import os
+          mkdir -p android/app/src/main/aidl/com/android/vending/billing
+          cp native/IInAppBillingService.aidl android/app/src/main/aidl/com/android/vending/billing/IInAppBillingService.aidl
+          mkdir -p android/app/src/main/kotlin/com/example/book_store
+          cp native/MainActivity.kt android/app/src/main/kotlin/com/example/book_store/MainActivity.kt
+
+      - name: Patch AndroidManifest for Bazaar, Myket and label
+        run: |
+          python3 - <<'PYEOF'
+          import pathlib
+
+          p = pathlib.Path('android/app/src/main/AndroidManifest.xml')
+          s = p.read_text()
+
+          if 'android.permission.INTERNET' not in s:
+              s = s.replace('<application', '<uses-permission android:name="android.permission.INTERNET"/>\n    <application', 1)
+
+          queries = '''
+              <queries>
+                  <package android:name="com.farsitel.bazaar" />
+                  <package android:name="ir.mservices.market" />
+                  <intent>
+                      <action android:name="ir.cafebazaar.pardakht.InAppBillingService.BIND" />
+                  </intent>
+                  <intent>
+                      <action android:name="ir.mservices.market.InAppBillingService.BIND" />
+                  </intent>
+              </queries>
+          '''
+          if '<queries>' not in s:
+              s = s.replace('</manifest>', queries + '\n</manifest>')
+
+          s = s.replace('android:label="book_store"', 'android:label="کتاب‌فروشی"')
+          p.write_text(s)
+          print(p.read_text())
+          PYEOF
+
+      - name: Download Vazirmatn Persian fonts
+        run: |
+          mkdir -p assets/fonts assets/books assets/covers
+          curl -fL --retry 3 -o assets/fonts/Vazirmatn-Regular.ttf https://raw.githubusercontent.com/rastikerdar/vazirmatn/master/fonts/ttf/Vazirmatn-Regular.ttf
+          curl -fL --retry 3 -o assets/fonts/Vazirmatn-Bold.ttf https://raw.githubusercontent.com/rastikerdar/vazirmatn/master/fonts/ttf/Vazirmatn-Bold.ttf
+          ls -lh assets/fonts
+
+      - name: Generate covers, sample PDFs, and app icon
+        run: |
+          pip install --quiet reportlab pillow
+          python3 - <<'PYEOF'
+          import os, json, random
+          from PIL import Image, ImageDraw, ImageFont
           from reportlab.pdfgen import canvas
+          from reportlab.pdfbase import pdfmetrics
+          from reportlab.pdfbase.ttfonts import TTFont
+
+          os.makedirs('assets/covers', exist_ok=True)
           os.makedirs('assets/books', exist_ok=True)
-          for i in [1, 2, 3]:
-              path = f'assets/books/{i}.pdf'
-              if not os.path.exists(path):
-                  c = canvas.Canvas(path)
-                  c.setFont('Helvetica-Bold', 26)
-                  c.drawString(72, 700, f'Sample Book {i} - PDF')
-                  c.setFont('Helvetica', 16)
-                  c.drawString(72, 660, 'Payment confirmed. Enjoy reading!')
+
+          with open('assets/books.json', encoding='utf-8') as f:
+              books = json.load(f)
+
+          # Register Persian font for PDF if downloaded
+          persian_pdf = False
+          try:
+              pdfmetrics.registerFont(TTFont('Vazir', 'assets/fonts/Vazirmatn-Regular.ttf'))
+              pdfmetrics.registerFont(TTFont('VazirBold', 'assets/fonts/Vazirmatn-Bold.ttf'))
+              persian_pdf = True
+          except Exception as e:
+              print('PDF font fallback:', e)
+
+          # 1) Generate PDFs if missing
+          for b in books:
+              file_path = b['file']
+              os.makedirs(os.path.dirname(file_path), exist_ok=True)
+              if not os.path.exists(file_path):
+                  c = canvas.Canvas(file_path, pagesize=(420, 595))
+                  font_name = 'VazirBold' if persian_pdf else 'Helvetica-Bold'
+                  font_body = 'Vazir' if persian_pdf else 'Helvetica'
+                  for page in range(1, 4):
+                      c.setFillColorRGB(0.42, 0.36, 0.9)
+                      c.rect(0, 520, 420, 75, fill=1, stroke=0)
+                      c.setFillColorRGB(1, 1, 1)
+                      c.setFont(font_name, 18)
+                      c.drawRightString(400, 550, b['title'])
+                      c.setFillColorRGB(0.1, 0.1, 0.15)
+                      c.setFont(font_body, 12)
+                      c.drawRightString(400, 480, f"نویسنده: {b.get('author', '')}")
+                      c.drawRightString(400, 445, f"صفحه {page} از 3 (نسخه نمونه)")
+                      c.setFont(font_body, 11)
+                      y = 400
+                      desc = b.get('description', '')
+                      for line in [desc[i:i+45] for i in range(0, len(desc), 45)]:
+                          c.drawRightString(400, y, line)
+                          y -= 22
+                      if page == 1:
+                          c.setFont(font_body, 10)
+                          c.drawRightString(400, 120, 'این فایل نمونه است. پس از پرداخت، نسخه کامل باز می‌شود.')
+                      c.showPage()
                   c.save()
-          "
+
+              # Sample preview PDF (1 page) if missing
+              sample_path = b.get('sample')
+              if sample_path:
+                  os.makedirs(os.path.dirname(sample_path), exist_ok=True)
+                  if not os.path.exists(sample_path):
+                      c = canvas.Canvas(sample_path, pagesize=(420, 595))
+                      font_name = 'VazirBold' if persian_pdf else 'Helvetica-Bold'
+                      font_body = 'Vazir' if persian_pdf else 'Helvetica'
+                      c.setFillColorRGB(0.42, 0.36, 0.9)
+                      c.rect(0, 500, 420, 95, fill=1, stroke=0)
+                      c.setFillColorRGB(1, 1, 1)
+                      c.setFont(font_name, 18)
+                      c.drawRightString(400, 545, b['title'])
+                      c.setFont(font_body, 11)
+                      c.drawRightString(400, 520, 'پیش‌نمایش رایگان کتاب')
+                      c.setFillColorRGB(0.1, 0.1, 0.15)
+                      c.setFont(font_body, 12)
+                      c.drawRightString(400, 450, f"نویسنده: {b.get('author', '')}")
+                      c.drawRightString(400, 420, f"دسته: {b.get('category', '')}")
+                      c.setFont(font_body, 11)
+                      y = 380
+                      desc = b.get('description', '')
+                      for line in [desc[i:i+45] for i in range(0, len(desc), 45)]:
+                          c.drawRightString(400, y, line)
+                          y -= 22
+                      c.drawRightString(400, 150, 'برای مطالعه کامل، کتاب را خریداری کنید.')
+                      c.save()
+
+          # 2) Generate covers if missing
+          def hex_to_rgb(h):
+              return tuple(int(h[i:i+2], 16) for i in (0, 2, 4))
+
+          def load_font(size, bold=True):
+              path = 'assets/fonts/Vazirmatn-Bold.ttf' if bold else 'assets/fonts/Vazirmatn-Regular.ttf'
+              try:
+                  return ImageFont.truetype(path, size)
+              except Exception:
+                  return ImageFont.load_default()
+
+          for idx, b in enumerate(books):
+              cover_path = f"assets/covers/{b['id']}.png"
+              os.makedirs('assets/covers', exist_ok=True)
+              if os.path.exists(cover_path):
+                  continue
+              W, H = 600, 860
+              r, g, bl = hex_to_rgb(b.get('color', '6C5CE7'))
+              img = Image.new('RGB', (W, H), (r, g, bl))
+              draw = ImageDraw.Draw(img)
+              # soft gradient diagonal lines
+              for i in range(H):
+                  t = i / H
+                  rr = int(r * (1 - t * 0.35) + 20 * t)
+                  gg = int(g * (1 - t * 0.35) + 20 * t)
+                  bb = int(bl * (1 - t * 0.35) + 40 * t)
+                  draw.line([(0, i), (W, i)], fill=(min(255, rr), min(255, gg), min(255, bb)))
+              # white translucent card
+              overlay = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+              od = ImageDraw.Draw(overlay)
+              od.rounded_rectangle([40, 60, W-40, H-60], radius=36, fill=(255, 255, 255, 28))
+              img = Image.alpha_composite(img.convert('RGBA'), overlay).convert('RGB')
+              draw = ImageDraw.Draw(img)
+
+              # Book icon in middle-top
+              bx, by, bw, bh = W//2 - 90, 190, 180, 130
+              draw.rounded_rectangle([bx, by, bx+bw, by+bh], radius=16, fill=(255,255,255))
+              draw.line([(W//2, by+10), (W//2, by+bh-10)], fill=(r,g,bl), width=6)
+              for ly in range(by+28, by+bh-20, 22):
+                  draw.line([(bx+22, ly), (W//2-16, ly)], fill=(r,g,bl), width=4)
+                  draw.line([(W//2+16, ly), (bx+bw-22, ly)], fill=(r,g,bl), width=4)
+
+              # Title wrapped
+              title = b['title']
+              font_title = load_font(44, bold=True)
+              words = title.split()
+              lines = []
+              cur = ''
+              for w in words:
+                  test = (cur + ' ' + w).strip()
+                  if draw.textlength(test, font=font_title) > W - 120:
+                      lines.append(cur)
+                      cur = w
+                  else:
+                      cur = test
+              if cur:
+                  lines.append(cur)
+              y = 400
+              for line in lines[:3]:
+                  tw = draw.textlength(line, font=font_title)
+                  draw.text(((W - tw)//2, y), line, font=font_title, fill=(255,255,255))
+                  y += 58
+
+              # Author
+              author = b.get('author', '')
+              if author:
+                  font_auth = load_font(24, bold=False)
+                  tw = draw.textlength(author, font=font_auth)
+                  draw.text(((W - tw)//2, y + 20), author, font=font_auth, fill=(255,255,255))
+
+              # Category pill
+              cat = b.get('category', '')
+              if cat:
+                  font_cat = load_font(20, bold=True)
+                  cw = draw.textlength(cat, font=font_cat) + 36
+                  cx = (W - cw)//2
+                  cy = H - 140
+                  od2 = Image.new('RGBA', (W, H), (0,0,0,0))
+                  ImageDraw.Draw(od2).rounded_rectangle([cx, cy, cx+cw, cy+44], radius=22, fill=(255,255,255,50))
+                  img = Image.alpha_composite(img.convert('RGBA'), od2).convert('RGB')
+                  draw = ImageDraw.Draw(img)
+                  draw.text((cx+18, cy+10), cat, font=font_cat, fill=(255,255,255))
+
+              img.save(cover_path)
+
+          # 3) App launcher icons
+          icon_sizes = {
+              'mipmap-mdpi': 48,
+              'mipmap-hdpi': 72,
+              'mipmap-xhdpi': 96,
+              'mipmap-xxhdpi': 144,
+              'mipmap-xxxhdpi': 192,
+          }
+          for folder, size in icon_sizes.items():
+              target = f'android/app/src/main/res/{folder}/ic_launcher.png'
+              if not os.path.exists(os.path.dirname(target)):
+                  continue
+              s = size * 4
+              ic = Image.new('RGBA', (s, s), (0, 0, 0, 0))
+              d = ImageDraw.Draw(ic)
+              d.rounded_rectangle([0, 0, s-1, s-1], radius=int(s*0.22), fill=(108, 92, 231, 255))
+              # white book shape
+              m = int(s * 0.22)
+              bx0, by0, bx1, by1 = m, int(s*0.28), s-m, int(s*0.72)
+              d.rounded_rectangle([bx0, by0, bx1, by1], radius=int(s*0.05), fill=(255,255,255,255))
+              d.line([(s//2, by0+int(s*0.03)), (s//2, by1-int(s*0.03))], fill=(108,92,231,255), width=max(2, int(s*0.025)))
+              ic = ic.resize((size, size), Image.LANCZOS)
+              ic.save(target)
+
+          print('Generated covers, PDFs and icons successfully.')
+          PYEOF
 
       - name: Get packages
         run: flutter pub get

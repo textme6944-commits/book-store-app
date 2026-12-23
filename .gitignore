@@ -1,0 +1,19 @@
+# Android folder (خودکار ساخته می‌شود)
+android/
+ios/
+
+# Flutter
+.dart_tool/
+.packages
+build/
+*.iml
+
+# IDE
+.idea/
+.vscode/
+
+# Secret
+*.jks
+*.keystore
+key.properties
+.env

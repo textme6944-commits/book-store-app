@@ -321,3 +321,196 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     },
                   ),
                 ]),
+                _sectionTitle('بیشتر'),
+                _card([
+                  _actionTile(
+                    icon: Icons.share_rounded,
+                    title: 'اشتراک‌گذاری اپ',
+                    subtitle: 'به دوستانتان معرفی کنید',
+                    onTap: _shareApp,
+                  ),
+                  const Divider(height: 1),
+                  _actionTile(
+                    icon: Icons.info_outline_rounded,
+                    title: 'درباره اپ',
+                    subtitle: 'نسخه، توضیحات و اطلاعات',
+                    onTap: _showAbout,
+                  ),
+                  const Divider(height: 1),
+                  _actionTile(
+                    icon: Icons.privacy_tip_outlined,
+                    title: 'حریم خصوصی',
+                    subtitle: 'همه داده‌ها فقط روی گوشی شما ذخیره می‌شود',
+                    onTap: () => _snack(
+                      'این اپ اطلاعاتی به سرور ارسال نمی‌کند. تمام داده‌ها روی گوشی شما ذخیره می‌شود.',
+                    ),
+                  ),
+                ]),
+                _sectionTitle('مدیریت داده‌ها'),
+                _card([
+                  _actionTile(
+                    icon: Icons.cleaning_services_rounded,
+                    title: 'پاک کردن خریدهای آزمایشی',
+                    subtitle: 'حذف تست‌های خرید',
+                    color: Colors.orange,
+                    onTap: _clearDemoPurchases,
+                  ),
+                  const Divider(height: 1),
+                  _actionTile(
+                    icon: Icons.delete_outline_rounded,
+                    title: 'پاک کردن همه داده‌ها',
+                    subtitle: 'علاقه‌مندی، پیشرفت مطالعه و پروفایل',
+                    color: Colors.redAccent,
+                    onTap: _clearAllData,
+                  ),
+                ]),
+                const SizedBox(height: 24),
+                Center(
+                  child: Text(
+                    'فروشگاه کتاب — نسخه ۱.۰.۰',
+                    style: TextStyle(
+                      fontFamily: 'Vazirmatn',
+                      fontSize: 12,
+                      color: scheme.onSurface.withOpacity(0.5),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 24),
+              ],
+            ),
+    );
+  }
+
+  Widget _sectionTitle(String text) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 16, 8, 8),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontFamily: 'Vazirmatn',
+          fontWeight: FontWeight.bold,
+          fontSize: 13,
+          color: Theme.of(context).colorScheme.onSurface.withOpacity(0.6),
+        ),
+      ),
+    );
+  }
+
+  Widget _card(List<Widget> children) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(children: children),
+    );
+  }
+
+  Widget _accountCard(ColorScheme scheme) {
+    final p = _profile!;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: scheme.surface,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF6C5CE7), Color(0xFFA29BFE)],
+                ),
+              ),
+              alignment: Alignment.center,
+              child: Text(p.avatarEmoji, style: const TextStyle(fontSize: 26)),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    p.name,
+                    style: const TextStyle(
+                      fontFamily: 'Vazirmatn',
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                    ),
+                  ),
+                  if (p.email.isNotEmpty)
+                    Text(
+                      p.email,
+                      style: TextStyle(
+                        fontFamily: 'Vazirmatn',
+                        fontSize: 12,
+                        color: scheme.onSurface.withOpacity(0.6),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _switchTile({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required bool value,
+    required void Function(bool) onChanged,
+  }) {
+    return SwitchListTile(
+      secondary: Icon(icon, color: const Color(0xFF6C5CE7)),
+      title: Text(
+        title,
+        style: const TextStyle(
+          fontFamily: 'Vazirmatn',
+          fontWeight: FontWeight.bold,
+          fontSize: 14,
+        ),
+      ),
+      subtitle: Text(
+        subtitle,
+        style: const TextStyle(fontFamily: 'Vazirmatn', fontSize: 12),
+      ),
+      value: value,
+      onChanged: onChanged,
+    );
+  }
+
+  Widget _actionTile({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+    Color? color,
+  }) {
+    return ListTile(
+      leading: Icon(icon, color: color ?? const Color(0xFF6C5CE7)),
+      title: Text(
+        title,
+        style: TextStyle(
+          fontFamily: 'Vazirmatn',
+          fontWeight: FontWeight.bold,
+          fontSize: 14,
+          color: color,
+        ),
+      ),
+      subtitle: Text(
+        subtitle,
+        style: const TextStyle(fontFamily: 'Vazirmatn', fontSize: 12),
+      ),
+      trailing: const Icon(Icons.chevron_left_rounded),
+      onTap: onTap,
+    );
+  }
+}

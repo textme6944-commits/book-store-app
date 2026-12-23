@@ -5,12 +5,16 @@ class BookCover extends StatelessWidget {
   final Book book;
   final bool showPurchasedBadge;
   final double borderRadius;
+  final bool? isFavorite;
+  final VoidCallback? onToggleFavorite;
 
   const BookCover({
     super.key,
     required this.book,
     this.showPurchasedBadge = false,
     this.borderRadius = 16,
+    this.isFavorite,
+    this.onToggleFavorite,
   });
 
   @override
@@ -56,6 +60,29 @@ class BookCover extends StatelessWidget {
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
                     fontFamily: 'Vazirmatn',
+                  ),
+                ),
+              ),
+            ),
+          if (onToggleFavorite != null)
+            Positioned(
+              top: 8,
+              left: 8,
+              child: Material(
+                color: Colors.black.withOpacity(0.4),
+                shape: const CircleBorder(),
+                child: InkWell(
+                  shape: const CircleBorder(),
+                  onTap: onToggleFavorite,
+                  child: Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: Icon(
+                      (isFavorite ?? false)
+                          ? Icons.favorite_rounded
+                          : Icons.favorite_border_rounded,
+                      color: (isFavorite ?? false) ? Colors.redAccent : Colors.white,
+                      size: 18,
+                    ),
                   ),
                 ),
               ),

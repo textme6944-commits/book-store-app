@@ -5,7 +5,11 @@ class Book {
   final String? description;
   final int price;
   final String colorHex;
+  final String category;
+  final int pages;
+  final double rating;
   final String file;
+  final String? sample;
 
   Book({
     required this.id,
@@ -14,7 +18,11 @@ class Book {
     this.description,
     required this.price,
     required this.colorHex,
+    required this.category,
+    required this.pages,
+    required this.rating,
     required this.file,
+    this.sample,
   });
 
   factory Book.fromJson(Map<String, dynamic> json) => Book(
@@ -24,6 +32,10 @@ class Book {
         description: json['description'],
         price: (json['price'] ?? 0) as int,
         colorHex: json['color'] ?? '6C5CE7',
+        category: json['category'] ?? 'عمومی',
+        pages: (json['pages'] ?? 0) as int,
+        rating: ((json['rating'] ?? 4.5) as num).toDouble(),
         file: json['file'] ?? '',
+        sample: json['sample'],
       );
 }

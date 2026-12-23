@@ -3,14 +3,12 @@ import '../models/book.dart';
 import '../services/book_service.dart';
 import '../services/favorites_service.dart';
 import '../services/purchase_service.dart';
-import '../services/reading_service.dart';
 import '../services/settings_service.dart';
 import '../widgets/book_cover.dart';
 import 'book_detail_screen.dart';
 
 class HomeScreen extends StatefulWidget {
-  final VoidCallback? onGoToLibrary;
-  const HomeScreen({super.key, this.onGoToLibrary});
+  const HomeScreen({super.key});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -20,13 +18,11 @@ class _HomeScreenState extends State<HomeScreen> {
   final _service = BookService();
   final _purchase = PurchaseService();
   final _favorites = FavoritesService();
-  final _reading = ReadingService();
   final _settings = SettingsService();
 
   List<Book> _allBooks = [];
   Set<String> _purchased = {};
   Set<String> _favoriteIds = {};
-  List<ReadingProgress> _recent = [];
   String _selectedCategory = 'همه';
   String _searchQuery = '';
   bool _loading = true;
@@ -47,13 +43,11 @@ class _HomeScreenState extends State<HomeScreen> {
       final books = await _service.fetchBooks();
       final purchased = await _purchase.getPurchasedIds();
       final favIds = await _favorites.getIds();
-      final recent = await _reading.getRecentProgress(limit: 5);
       if (!mounted) return;
       setState(() {
         _allBooks = books;
         _purchased = purchased;
         _favoriteIds = favIds;
-        _recent = recent;
         _loading = false;
       });
     } catch (e) {
@@ -86,14 +80,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }).toList();
   }
 
-  Book? _bookById(String id) {
-    try {
-      return _allBooks.firstWhere((b) => b.id == id);
-    } catch (_) {
-      return null;
-    }
-  }
-
   Future<void> _onSearchSubmit(String value) async {
     await _settings.addSearchQuery(value);
   }
@@ -123,8 +109,6 @@ class _HomeScreenState extends State<HomeScreen> {
                   : CustomScrollView(
                       slivers: [
                         SliverToBoxAdapter(child: _header(scheme)),
-                        if (_recent.isNotEmpty)
-                          SliverToBoxAdapter(child: _continueReading(scheme)),
                         if (_searchQuery.isEmpty && _selectedCategory == 'همه')
                           SliverToBoxAdapter(child: _featured(scheme)),
                         SliverToBoxAdapter(child: _categoriesBar()),
@@ -186,40 +170,28 @@ class _HomeScreenState extends State<HomeScreen> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Row(
-            children: [
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'سلام 👋',
-                      style: TextStyle(
-                        fontFamily: 'Vazirmatn',
-                        color: Colors.grey,
-                        fontSize: 13,
-                      ),
-                    ),
-                    SizedBox(height: 2),
-                    Text(
-                      'فروشگاه کتاب',
-                      style: TextStyle(
-                        fontFamily: 'Vazirmatn',
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              IconButton(
-                tooltip: 'کتابخانه من',
-                onPressed: widget.onGoToLibrary,
-                icon: const Icon(Icons.collections_bookmark_outlined),
-              ),
-            ],
+          const Text(
+            'BOOKINO',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: 'Vazirmatn',
+              fontSize: 14,
+              fontWeight: FontWeight.bold,
+              color: Color(0xFF6C5CE7),
+              letterSpacing: 2,
+            ),
+          ),
+          const SizedBox(height: 2),
+          const Text(
+            'فروشگاه کتاب',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: 'Vazirmatn',
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+            ),
           ),
           const SizedBox(height: 14),
           TextField(
@@ -231,128 +203,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _continueReading(ColorScheme scheme) {
-    final items = _recent
-        .map((p) {
-          final book = _bookById(p.bookId);
-          if (book == null) return null;
-          return MapEntry(p, book);
-        })
-        .whereType<MapEntry<ReadingProgress, Book>>()
-        .toList();
-
-    if (items.isEmpty) return const SizedBox.shrink();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Padding(
-          padding: EdgeInsets.fromLTRB(16, 20, 16, 10),
-          child: Text(
-            'ادامه مطالعه',
-            style: TextStyle(
-              fontFamily: 'Vazirmatn',
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-        SizedBox(
-          height: 130,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: items.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 10),
-            itemBuilder: (context, i) {
-              final entry = items[i];
-              return _continueCard(entry.key, entry.value, scheme);
-            },
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _continueCard(ReadingProgress p, Book book, ColorScheme scheme) {
-    final pct = (p.percentage * 100).round();
-    return SizedBox(
-      width: 260,
-      child: Material(
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(14),
-        elevation: 1,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(14),
-          onTap: () async {
-            await Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => BookDetailScreen(
-                  book: book,
-                  autoResume: true,
-                ),
-              ),
-            );
-            _load();
-          },
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 66,
-                  height: 100,
-                  child: BookCover(book: book, borderRadius: 10),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        book.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontFamily: 'Vazirmatn',
-                          fontWeight: FontWeight.bold,
-                          fontSize: 13,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(4),
-                        child: LinearProgressIndicator(
-                          value: p.percentage,
-                          minHeight: 6,
-                          backgroundColor:
-                              scheme.onSurface.withOpacity(0.1),
-                          valueColor: const AlwaysStoppedAnimation(
-                              Color(0xFF6C5CE7)),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'صفحه ${p.currentPage} از ${p.totalPages} — $pct٪',
-                        style: TextStyle(
-                          fontFamily: 'Vazirmatn',
-                          fontSize: 11,
-                          color: scheme.onSurface.withOpacity(0.7),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }

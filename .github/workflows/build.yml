@@ -104,19 +104,62 @@ jobs:
           curl -fL --retry 3 -o assets/fonts/Vazirmatn-Bold.ttf https://raw.githubusercontent.com/rastikerdar/vazirmatn/master/fonts/ttf/Vazirmatn-Bold.ttf
           ls -lh assets/fonts
 
+      - name: Normalize custom 7.pdf and 7 cover if uploaded anywhere
+        run: |
+          pip install --quiet pillow
+          python3 - <<'PYEOF'
+          import os, shutil
+          os.makedirs('assets/books', exist_ok=True)
+          os.makedirs('assets/covers', exist_ok=True)
+
+          pdf_candidates = ['7.pdf', 'assets/7.pdf', 'assets/books/7.pdf']
+          for c in pdf_candidates:
+              if os.path.exists(c) and c != 'assets/books/7.pdf':
+                  shutil.move(c, 'assets/books/7.pdf')
+                  print('Moved', c, 'to assets/books/7.pdf')
+                  break
+
+          from PIL import Image
+          cover_candidates = [
+              '7.png', '7.jpg', '7.jpeg', '7.webp',
+              'assets/7.png', 'assets/7.jpg', 'assets/7.jpeg', 'assets/7.webp',
+              'assets/covers/7.png', 'assets/covers/7.jpg', 'assets/covers/7.jpeg', 'assets/covers/7.webp'
+          ]
+          found = None
+          for c in cover_candidates:
+              if os.path.exists(c):
+                  found = c
+                  break
+          if found:
+              try:
+                  img = Image.open(found).convert('RGB')
+                  img.save('assets/covers/7.png')
+                  print('Normalized cover from', found, 'to assets/covers/7.png')
+              except Exception as e:
+                  print('Cover normalize error:', e)
+          else:
+              print('No custom 7 cover found; default will be generated.')
+
+          print('assets/books:', os.listdir('assets/books'))
+          print('assets/covers:', os.listdir('assets/covers'))
+          PYEOF
+
       - name: Generate covers, sample PDFs and BOOKINO icon
         run: |
           pip install --quiet reportlab pillow arabic-reshaper python-bidi
           python3 - <<'PYEOF'
           import os, json
-          from PIL import Image, ImageDraw, ImageFont
+          from PIL import Image, ImageDraw, ImageFont, features
           from reportlab.pdfgen import canvas
           from reportlab.pdfbase import pdfmetrics
           from reportlab.pdfbase.ttfonts import TTFont
           import arabic_reshaper
           from bidi.algorithm import get_display
 
-          def shape(text):
+          HAS_RAQM = features.check('raqm')
+          print('Pillow Raqm available:', HAS_RAQM)
+
+          def shape_for_pdf(text):
               try:
                   return get_display(arabic_reshaper.reshape(str(text)))
               except Exception:
@@ -136,13 +179,13 @@ jobs:
           except Exception as e:
               print('PDF font fallback:', e)
 
-          def draw_wrapped_right(c, text, font_name, font_size, x_right, y_start, max_width, line_height=22):
+          def draw_wrapped_pdf(c, text, font_name, font_size, x_right, y_start, max_width, line_height=22):
               words = str(text).split()
               lines = []
               cur = ''
               for w in words:
                   test = (cur + ' ' + w).strip()
-                  if pdfmetrics.stringWidth(shape(test), font_name, font_size) <= max_width:
+                  if pdfmetrics.stringWidth(shape_for_pdf(test), font_name, font_size) <= max_width:
                       cur = test
                   else:
                       if cur:
@@ -153,7 +196,7 @@ jobs:
               c.setFont(font_name, font_size)
               y = y_start
               for line in lines:
-                  c.drawRightString(x_right, y, shape(line))
+                  c.drawRightString(x_right, y, shape_for_pdf(line))
                   y -= line_height
               return y
 
@@ -169,15 +212,15 @@ jobs:
                       c.rect(0, 520, 420, 75, fill=1, stroke=0)
                       c.setFillColorRGB(1, 1, 1)
                       c.setFont(font_name, 18)
-                      c.drawRightString(400, 550, shape(b['title']))
+                      c.drawRightString(400, 550, shape_for_pdf(b['title']))
                       c.setFillColorRGB(0.1, 0.1, 0.15)
                       c.setFont(font_body, 12)
-                      c.drawRightString(400, 480, shape(f"نویسنده: {b.get('author', '')}"))
-                      c.drawRightString(400, 445, shape(f"صفحه {page} از 3 (نسخه نمونه)"))
-                      y = draw_wrapped_right(c, b.get('description', ''), font_body, 11, 400, 400, 320, 22)
+                      c.drawRightString(400, 480, shape_for_pdf(f"نویسنده: {b.get('author', '')}"))
+                      c.drawRightString(400, 445, shape_for_pdf(f"صفحه {page} از 3 (نسخه نمونه)"))
+                      draw_wrapped_pdf(c, b.get('description', ''), font_body, 11, 400, 400, 320, 22)
                       if page == 1:
                           c.setFont(font_body, 10)
-                          c.drawRightString(400, 120, shape('این فایل نمونه است. پس از پرداخت، نسخه کامل باز می‌شود.'))
+                          c.drawRightString(400, 120, shape_for_pdf('این فایل نمونه است. پس از پرداخت، نسخه کامل باز می‌شود.'))
                       c.showPage()
                   c.save()
 
@@ -192,15 +235,15 @@ jobs:
                       c.rect(0, 500, 420, 95, fill=1, stroke=0)
                       c.setFillColorRGB(1, 1, 1)
                       c.setFont(font_name, 18)
-                      c.drawRightString(400, 545, shape(b['title']))
+                      c.drawRightString(400, 545, shape_for_pdf(b['title']))
                       c.setFont(font_body, 11)
-                      c.drawRightString(400, 520, shape('پیش‌نمایش رایگان کتاب'))
+                      c.drawRightString(400, 520, shape_for_pdf('پیش‌نمایش رایگان کتاب'))
                       c.setFillColorRGB(0.1, 0.1, 0.15)
                       c.setFont(font_body, 12)
-                      c.drawRightString(400, 450, shape(f"نویسنده: {b.get('author', '')}"))
-                      c.drawRightString(400, 420, shape(f"دسته: {b.get('category', '')}"))
-                      draw_wrapped_right(c, b.get('description', ''), font_body, 11, 400, 380, 320, 22)
-                      c.drawRightString(400, 150, shape('برای مطالعه کامل، کتاب را خریداری کنید.'))
+                      c.drawRightString(400, 450, shape_for_pdf(f"نویسنده: {b.get('author', '')}"))
+                      c.drawRightString(400, 420, shape_for_pdf(f"دسته: {b.get('category', '')}"))
+                      draw_wrapped_pdf(c, b.get('description', ''), font_body, 11, 400, 380, 320, 22)
+                      c.drawRightString(400, 150, shape_for_pdf('برای مطالعه کامل، کتاب را خریداری کنید.'))
                       c.save()
 
           def hex_to_rgb(h):
@@ -212,6 +255,28 @@ jobs:
                   return ImageFont.truetype(path, size)
               except Exception:
                   return ImageFont.load_default()
+
+          def pil_textlength(draw, text, font):
+              if HAS_RAQM:
+                  return draw.textlength(str(text), font=font, direction='rtl', language='fa')
+              shaped = shape_for_pdf(text)
+              return draw.textlength(shaped, font=font)
+
+          def pil_draw_center(draw, cx, y, text, font, fill):
+              if HAS_RAQM:
+                  draw.text(
+                      (cx, y),
+                      str(text),
+                      font=font,
+                      fill=fill,
+                      anchor='ma',
+                      direction='rtl',
+                      language='fa',
+                  )
+              else:
+                  shaped = shape_for_pdf(text)
+                  tw = draw.textlength(shaped, font=font)
+                  draw.text((cx - tw / 2, y), shaped, font=font, fill=fill)
 
           for idx, b in enumerate(books):
               cover_path = b.get('cover') or f"assets/covers/{b['id']}.png"
@@ -247,7 +312,7 @@ jobs:
               cur = ''
               for w in title_words:
                   test = (cur + ' ' + w).strip()
-                  if draw.textlength(shape(test), font=font_title) > W - 120:
+                  if pil_textlength(draw, test, font_title) > W - 120:
                       lines.append(cur)
                       cur = w
                   else:
@@ -256,30 +321,25 @@ jobs:
                   lines.append(cur)
               y = 400
               for line in lines[:3]:
-                  shaped = shape(line)
-                  tw = draw.textlength(shaped, font=font_title)
-                  draw.text(((W - tw)//2, y), shaped, font=font_title, fill=(255,255,255))
+                  pil_draw_center(draw, W//2, y, line, font_title, (255, 255, 255))
                   y += 58
 
               author = b.get('author', '')
               if author:
                   font_auth = load_font(24, bold=False)
-                  shaped_author = shape(author)
-                  tw = draw.textlength(shaped_author, font=font_auth)
-                  draw.text(((W - tw)//2, y + 20), shaped_author, font=font_auth, fill=(255,255,255))
+                  pil_draw_center(draw, W//2, y + 20, author, font_auth, (255, 255, 255))
 
               cat = b.get('category', '')
               if cat:
                   font_cat = load_font(20, bold=True)
-                  shaped_cat = shape(cat)
-                  cw = draw.textlength(shaped_cat, font=font_cat) + 36
+                  cw = pil_textlength(draw, cat, font_cat) + 36
                   cx = (W - cw)//2
                   cy = H - 140
                   od2 = Image.new('RGBA', (W, H), (0,0,0,0))
                   ImageDraw.Draw(od2).rounded_rectangle([cx, cy, cx+cw, cy+44], radius=22, fill=(255,255,255,50))
                   img = Image.alpha_composite(img.convert('RGBA'), od2).convert('RGB')
                   draw = ImageDraw.Draw(img)
-                  draw.text((cx+18, cy+10), shaped_cat, font=font_cat, fill=(255,255,255))
+                  pil_draw_center(draw, cx + cw/2, cy + 10, cat, font_cat, (255, 255, 255))
 
               img.save(cover_path)
 
